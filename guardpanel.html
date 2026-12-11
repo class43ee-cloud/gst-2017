@@ -1,0 +1,810 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UK Train Guard Panel Simulator</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 18px;
+  background: #171b20;
+  color: #f2f2f2;
+  font-family: Arial, sans-serif;
+}
+
+.panel {
+  max-width: 780px;
+  margin: auto;
+  padding: 22px;
+  background: #303840;
+  border: 3px solid #59636d;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px #0008;
+}
+
+h1 { text-align: center; margin-top: 0; }
+.subtitle { text-align: center; color: #bdc7d0; }
+
+.display {
+  background: #101a16;
+  border: 2px solid #66736c;
+  color: #8cff9b;
+  padding: 17px;
+  border-radius: 7px;
+  font-family: monospace;
+  font-size: 19px;
+  text-align: center;
+  margin: 20px 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+button {
+  border: 0;
+  border-radius: 7px;
+  padding: 16px 10px;
+  font-size: 15px;
+  font-weight: bold;
+  color: white;
+  background: #526272;
+  cursor: pointer;
+  min-height: 55px;
+}
+
+button:hover { filter: brightness(1.15); }
+button:active { transform: scale(.98); }
+
+.green { background: #187a43; }
+.red { background: #a52d32; }
+.orange { background: #b36b16; }
+.blue { background: #246ba3; }
+
+.section-title {
+  margin: 25px 0 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #69737c;
+}
+
+label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 14px;
+  color: #d9e0e5;
+}
+
+select, textarea, input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #78838d;
+  background: #151b21;
+  color: white;
+  font: inherit;
+}
+
+textarea {
+  min-height: 115px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+#log {
+  height: 180px;
+  overflow-y: auto;
+  background: #11161b;
+  padding: 12px;
+  border-radius: 6px;
+  font: 13px monospace;
+  line-height: 1.6;
+}
+
+.note {
+  color: #c1cbd3;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 18px;
+}
+
+@media(max-width: 500px) {
+  .grid { grid-template-columns: 1fr; }
+  body { padding: 8px; }
+  .panel { padding: 14px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="panel">
+
+<h1>🚆 Train Guard Panel</h1>
+<div class="subtitle">UK Railway Guard Control Simulator</div>
+
+<div class="display" id="display">
+SYSTEM READY — DOORS CLOSED
+</div>
+
+<h3 class="section-title">Door controls</h3>
+
+<div class="grid">
+  <button class="green" onclick="openDoors()">
+    OPEN DOORS
+  </button>
+
+  <button class="red" onclick="closeDoors()">
+    CLOSE DOORS
+  </button>
+</div>
+
+<h3 class="section-title">Guard controls</h3>
+
+<div class="grid">
+  <button class="orange" onclick="driverBuzzer()">
+    🔔 DRIVER BUZZER
+  </button>
+
+  <button class="blue" onclick="departureCheck()">
+    DEPARTURE CHECK
+  </button>
+
+  <button onclick="emergency()">
+    EMERGENCY
+  </button>
+
+  <button onclick="toggleDuty()">
+    TOGGLE DUTY STATUS
+  </button>
+</div>
+
+<h3 class="section-title">Passenger announcements</h3>
+
+<label for="preset">Announcement preset</label>
+
+<select id="preset" onchange="loadAnnouncement()">
+  <option value="welcome">Welcome aboard</option>
+  <option value="next">Next station</option>
+  <option value="doors">Doors closing</option>
+  <option value="connections">Connecting services</option>
+  <option value="delay">Delay announcement</option>
+  <option value="safety">Passenger safety</option>
+  <option value="terminating">Terminating service</option>
+  <option value="departure">Departure announcement</option>
+  <option value="custom">Custom announcement</option>
+</select>
+
+<label for="destination">Destination / station name</label>
+
+<input id="destination" value="Exeter St Davids"
+       oninput="loadAnnouncement()">
+
+<label for="announcement">Announcement text</label>
+
+<textarea id="announcement"></textarea>
+
+<label for="voiceSelect">TTS voice</label>
+
+<select id="voiceSelect">
+  <option value="">Loading available voices...</option>
+</select>
+
+<div class="grid" style="margin-top:12px">
+  <button class="blue" onclick="announce()">
+    🔊 PLAY ANNOUNCEMENT
+  </button>
+
+  <button class="red" onclick="stopAnnouncement()">
+    STOP ANNOUNCEMENT
+  </button>
+</div>
+
+<h3 class="section-title">Speech settings</h3>
+
+<label for="speechRate">
+  Speaking speed
+</label>
+
+<input type="range" id="speechRate"
+       min="0.75" max="1.2" step="0.05" value="0.92">
+
+<label for="speechPitch">
+  Voice pitch
+</label>
+
+<input type="range" id="speechPitch"
+       min="0.7" max="1.3" step="0.05" value="1">
+
+<h3 class="section-title">Event log</h3>
+
+<div id="log"></div>
+
+<div class="grid" style="margin-top:12px">
+  <button onclick="clearLog()">CLEAR EVENT LOG</button>
+</div>
+
+<p class="note">
+  Simulator only. The buzzer is based on a published industrial
+  sounder specification, not a verified railway buzzer.
+  Door-warning sounds are synthesised approximations.
+  Speech uses voices available through your browser or operating
+  system. This panel does not connect to or control a real train.
+</p>
+
+</div>
+
+<script>
+
+// ========================================
+// SYSTEM VARIABLES
+// ========================================
+
+let audioContext = null;
+
+let doorsOpen = false;
+let closingInProgress = false;
+let emergencyActive = false;
+let onDuty = true;
+
+let closingTimer1 = null;
+let closingTimer2 = null;
+
+
+// ========================================
+// AUDIO INITIALISATION
+// ========================================
+
+function getAudio() {
+  if (!audioContext) {
+    audioContext = new (
+      window.AudioContext ||
+      window.webkitAudioContext
+    )();
+  }
+
+  if (audioContext.state === "suspended") {
+    audioContext.resume();
+  }
+
+  return audioContext;
+}
+
+
+// ========================================
+// EVENT LOG
+// ========================================
+
+function log(message) {
+  const box = document.getElementById("log");
+  const time = new Date().toLocaleTimeString();
+
+  box.innerHTML += `[${time}] ${message}<br>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+
+// ========================================
+// STATUS DISPLAY
+// ========================================
+
+function status(message) {
+  document.getElementById("display").textContent = message;
+}
+
+
+// ========================================
+// GENERAL TONE GENERATOR
+// ========================================
+
+function scheduleTone(
+  ctx,
+  frequency,
+  start,
+  duration,
+  volume = 0.12
+) {
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(frequency, start);
+
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.015);
+  gain.gain.setValueAtTime(volume, start + duration - 0.02);
+  gain.gain.linearRampToValueAtTime(0, start + duration);
+
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.02);
+}
+
+
+// ========================================
+// DRIVER BUZZER
+//
+// WERMA 126 sounder specification:
+// 2700 Hz pulse tone, approximately 1 Hz.
+//
+// Three pulses per button press.
+// This is an approximation of that sounder mode,
+// not an authentic recording of railway equipment.
+// ========================================
+
+function driverBuzzer() {
+  const ctx = getAudio();
+  const start = ctx.currentTime + 0.03;
+
+  const frequency = 2700;
+  const pulseDuration = 0.4;
+  const interval = 1.0;
+
+  for (let i = 0; i < 3; i++) {
+    scheduleTone(
+      ctx,
+      frequency,
+      start + i * interval,
+      pulseDuration,
+      0.13
+    );
+  }
+
+  log("Driver buzzer sounded: 2700 Hz, 1 Hz pulse approximation.");
+}
+
+
+// ========================================
+// DOOR OPENING WARNING
+//
+// Combined 3000 Hz + 1750 Hz tones.
+// Slow pulse approximation.
+// ========================================
+
+function openingSound() {
+  const ctx = getAudio();
+  const start = ctx.currentTime + 0.05;
+
+  const pulseDuration = 0.38;
+  const interval = 0.65;
+  const totalDuration = 3.25;
+
+  for (let t = 0; t < totalDuration; t += interval) {
+    scheduleTone(
+      ctx, 3000, start + t,
+      pulseDuration, 0.075
+    );
+
+    scheduleTone(
+      ctx, 1750, start + t,
+      pulseDuration, 0.075
+    );
+  }
+}
+
+
+// ========================================
+// DOOR CLOSING WARNING
+//
+// 1900 Hz fast pulsing approximation.
+// ========================================
+
+function closingSound() {
+  const ctx = getAudio();
+  const start = ctx.currentTime + 0.05;
+
+  const pulseDuration = 0.07;
+  const interval = 1 / 8;
+  const totalDuration = 3.25;
+
+  for (let t = 0; t < totalDuration; t += interval) {
+    scheduleTone(
+      ctx,
+      1900,
+      start + t,
+      pulseDuration,
+      0.12
+    );
+  }
+}
+
+
+// ========================================
+// OPEN DOORS
+// ========================================
+
+function openDoors() {
+  getAudio();
+
+  if (emergencyActive) {
+    log("Door operation blocked: emergency active.");
+    return;
+  }
+
+  if (closingInProgress) {
+    log("Cannot open: closing sequence in progress.");
+    return;
+  }
+
+  if (doorsOpen) {
+    log("Doors are already open.");
+    return;
+  }
+
+  doorsOpen = true;
+
+  openingSound();
+
+  status("DOORS OPEN");
+  log("Opening warning sounded. Doors opened.");
+}
+
+
+// ========================================
+// CLOSE DOORS
+// ========================================
+
+function closeDoors() {
+  getAudio();
+
+  if (emergencyActive) {
+    log("Door operation blocked: emergency active.");
+    return;
+  }
+
+  if (!doorsOpen) {
+    log("Doors are already closed.");
+    return;
+  }
+
+  if (closingInProgress) {
+    log("Door closing sequence already in progress.");
+    return;
+  }
+
+  closingInProgress = true;
+
+  status("DOOR WARNING — CLOSING");
+
+  closingSound();
+
+  log("Door closing warning sounded.");
+
+  closingTimer1 = setTimeout(() => {
+    if (emergencyActive) return;
+
+    status("DOORS CLOSING");
+    log("Door closing sequence started.");
+  }, 2000);
+
+  closingTimer2 = setTimeout(() => {
+    if (emergencyActive) return;
+
+    doorsOpen = false;
+    closingInProgress = false;
+
+    status("DOORS CLOSED");
+    log("Doors closed.");
+  }, 3250);
+}
+
+
+// ========================================
+// ANNOUNCEMENT TEXT
+// ========================================
+
+const announcements = {
+
+  welcome:
+    "Welcome aboard this service to {destination}. " +
+    "Please take care when moving through the train. " +
+    "We wish you a pleasant journey.",
+
+  next:
+    "The next station is {destination}. " +
+    "Please make sure you have all your belongings with you " +
+    "when leaving the train.",
+
+  doors:
+    "Please stand clear of the closing doors. " +
+    "Please keep all doorways clear.",
+
+  connections:
+    "Passengers making connections at {destination} " +
+    "should check the station departure boards " +
+    "for connecting train services.",
+
+  delay:
+    "Ladies and gentlemen, an update on our journey. " +
+    "We are currently being delayed. " +
+    "We are sorry for the delay. " +
+    "We will provide further information as soon as it is available. " +
+    "Thank you for your patience.",
+
+  safety:
+    "May we remind passengers to keep luggage and personal " +
+    "belongings clear of the aisles and doorways. " +
+    "Please take care when boarding and leaving the train.",
+
+  terminating:
+    "This train is now approaching its final destination, " +
+    "{destination}. " +
+    "Please ensure you take all your personal belongings " +
+    "with you when leaving the train.",
+
+  departure:
+    "Good morning, ladies and gentlemen. " +
+    "This is the service to {destination}. " +
+    "Please board carefully and take your seats. Thank you."
+
+};
+
+
+// ========================================
+// LOAD ANNOUNCEMENT PRESET
+// ========================================
+
+function loadAnnouncement() {
+  const preset = document.getElementById("preset").value;
+  const destination = document.getElementById("destination").value.trim()
+    || "your destination";
+
+  const box = document.getElementById("announcement");
+
+  if (preset === "custom") return;
+
+  const template = announcements[preset];
+
+  if (template) {
+    box.value = template.replaceAll(
+      "{destination}",
+      destination
+    );
+  }
+}
+
+
+// ========================================
+// TTS VOICE LIST
+// ========================================
+
+function loadVoices() {
+  if (!("speechSynthesis" in window)) {
+    log("Speech synthesis is unavailable in this browser.");
+    return;
+  }
+
+  const voices = speechSynthesis.getVoices();
+  const selector = document.getElementById("voiceSelect");
+
+  selector.innerHTML = "";
+
+  if (!voices.length) {
+    selector.innerHTML =
+      '<option value="">Browser default voice</option>';
+    return;
+  }
+
+  // Prefer British English voices.
+  const britishVoices = voices.filter(voice =>
+    voice.lang.toLowerCase().startsWith("en-gb")
+  );
+
+  const sortedVoices = [
+    ...britishVoices,
+    ...voices.filter(voice =>
+      !voice.lang.toLowerCase().startsWith("en-gb")
+    )
+  ];
+
+  sortedVoices.forEach(voice => {
+    const option = document.createElement("option");
+
+    option.value = voice.name;
+    option.textContent =
+      `${voice.name} (${voice.lang})`;
+
+    selector.appendChild(option);
+  });
+
+  if (britishVoices.length) {
+    selector.value = britishVoices[0].name;
+  }
+}
+
+if ("speechSynthesis" in window) {
+  loadVoices();
+
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+
+// ========================================
+// PLAY ANNOUNCEMENT
+// ========================================
+
+function announce() {
+  if (!("speechSynthesis" in window)) {
+    log("Text-to-speech is not supported.");
+    return;
+  }
+
+  const text = document
+    .getElementById("announcement")
+    .value.trim();
+
+  if (!text) {
+    log("No announcement text entered.");
+    return;
+  }
+
+  speechSynthesis.cancel();
+
+  const message = new SpeechSynthesisUtterance(text);
+
+  const selectedVoice =
+    document.getElementById("voiceSelect").value;
+
+  const voices = speechSynthesis.getVoices();
+
+  const voice = voices.find(
+    item => item.name === selectedVoice
+  );
+
+  if (voice) {
+    message.voice = voice;
+    message.lang = voice.lang;
+  } else {
+    message.lang = "en-GB";
+  }
+
+  message.rate = Number(
+    document.getElementById("speechRate").value
+  );
+
+  message.pitch = Number(
+    document.getElementById("speechPitch").value
+  );
+
+  message.volume = 1;
+
+  message.onstart = () => {
+    log("Passenger announcement started.");
+  };
+
+  message.onend = () => {
+    log("Passenger announcement finished.");
+  };
+
+  message.onerror = () => {
+    log("Announcement playback error.");
+  };
+
+  speechSynthesis.speak(message);
+}
+
+
+// ========================================
+// STOP ANNOUNCEMENT
+// ========================================
+
+function stopAnnouncement() {
+  if ("speechSynthesis" in window) {
+    speechSynthesis.cancel();
+    log("Passenger announcement stopped.");
+  }
+}
+
+
+// ========================================
+// DEPARTURE CHECK
+// ========================================
+
+function departureCheck() {
+  if (emergencyActive) {
+    status("EMERGENCY ACTIVE");
+    log("Departure check blocked: emergency active.");
+    return;
+  }
+
+  if (doorsOpen || closingInProgress) {
+    status("NOT READY — CHECK DOORS");
+    log("Departure check failed: doors not confirmed closed.");
+    return;
+  }
+
+  status("DEPARTURE CHECK COMPLETE");
+
+  log("Departure check complete. Doors confirmed closed.");
+}
+
+
+// ========================================
+// EMERGENCY MODE
+// ========================================
+
+function emergency() {
+  getAudio();
+
+  emergencyActive = !emergencyActive;
+
+  if (emergencyActive) {
+    status("!!! EMERGENCY ACTIVE !!!");
+
+    log("Emergency mode activated.");
+
+    const ctx = getAudio();
+    const start = ctx.currentTime;
+
+    for (let i = 0; i < 4; i++) {
+      scheduleTone(
+        ctx,
+        700,
+        start + i * 0.7,
+        0.35,
+        0.14
+      );
+    }
+
+    clearTimeout(closingTimer1);
+    clearTimeout(closingTimer2);
+
+    closingInProgress = false;
+
+    stopAnnouncement();
+
+  } else {
+    status(doorsOpen ? "DOORS OPEN" : "DOORS CLOSED");
+
+    log("Emergency mode cleared.");
+  }
+}
+
+
+// ========================================
+// DUTY STATUS
+// ========================================
+
+function toggleDuty() {
+  onDuty = !onDuty;
+
+  log(
+    onDuty
+      ? "Guard duty status: ON DUTY."
+      : "Guard duty status: OFF DUTY."
+  );
+}
+
+
+// ========================================
+// CLEAR LOG
+// ========================================
+
+function clearLog() {
+  document.getElementById("log").innerHTML = "";
+  log("Event log cleared.");
+}
+
+
+// ========================================
+// INITIALISE
+// ========================================
+
+loadAnnouncement();
+
+log("Train guard panel initialised.");
+log("Sounder simulation: WERMA-style 2700 Hz, 1 Hz pulse.");
+log("Announcement system initialised.");
+
+</script>
+
+</body>
+</html>
